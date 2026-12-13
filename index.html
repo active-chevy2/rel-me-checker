@@ -1,10 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-cap-server="__CAP_SERVER_URL__">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HTML rel="me" Checker</title>
-  <script src="__CAP_WIDGET_SCRIPT_URL__" async></script>
+  <script>
+    (function () {
+      var capServer = document.documentElement.dataset.capServer;
+      if (capServer) {
+        window.CAP_CUSTOM_WASM_URL = capServer + '/assets/cap_wasm_bg.wasm';
+        window.CAP_CUSTOM_HASHWX_URL = capServer + '/assets/hashwx.wasm';
+      }
+      window.CAP_ISOLATE = true;
+    })();
+  </script>
+  <script id="capWidgetScript" src="__CAP_WIDGET_SCRIPT_URL__" async></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -362,6 +372,7 @@
     const form = document.getElementById('checkForm');
     const urlInput = document.getElementById('urlInput');
     const capWidget = document.getElementById('capWidget');
+    const capWidgetScript = document.getElementById('capWidgetScript');
     const statusEl = document.getElementById('status');
     const metaEl = document.getElementById('meta');
     const resultsEl = document.getElementById('results');
@@ -369,6 +380,7 @@
     const clearBtn = document.getElementById('clearBtn');
 
     let currentCapToken = '';
+    let widgetLoadFailed = false;
 
     function setStatus(message, type) {
       statusEl.textContent = message;
@@ -380,6 +392,16 @@
       statusEl.className = '';
       metaEl.textContent = '';
       resultsEl.innerHTML = '';
+    }
+
+    if (capWidgetScript) {
+      capWidgetScript.addEventListener('error', () => {
+        widgetLoadFailed = true;
+        setStatus(
+          `Failed to load Cap widget from ${capWidgetScript.src}. Verify ENABLE_ASSETS_SERVER=true and CORS on your Cap server.`,
+          'error'
+        );
+      });
     }
 
     function getCapToken() {
@@ -619,6 +641,14 @@
       const configuredEndpoint = capWidget ? capWidget.getAttribute('data-cap-api-endpoint') : '';
       if (!configuredEndpoint) {
         setStatus('Cap CAPTCHA is not configured on the server (missing CAP_SITE_KEY).', 'error');
+        return;
+      }
+
+      if (widgetLoadFailed || !customElements.get('cap-widget')) {
+        setStatus(
+          `Cap widget script did not load from ${capWidgetScript ? capWidgetScript.src : 'Cap server'}. Check ENABLE_ASSETS_SERVER=true and CORS on your Cap server.`,
+          'error'
+        );
         return;
       }
 

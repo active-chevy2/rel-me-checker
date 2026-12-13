@@ -59,6 +59,7 @@ let cachedIndexHtml;
 try {
   const rawHtml = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
   cachedIndexHtml = rawHtml
+    .replace(/__CAP_SERVER_URL__/g, escapeHtmlAttr(CAP_SERVER_URL))
     .replace(/__CAP_API_ENDPOINT__/g, escapeHtmlAttr(CAP_API_ENDPOINT))
     .replace(/__CAP_WIDGET_SCRIPT_URL__/g, escapeHtmlAttr(CAP_WIDGET_SCRIPT_URL));
 } catch (err) {
@@ -83,7 +84,7 @@ const CSP_HEADER = [
   `connect-src 'self'${extraCspSource}`,
   `img-src 'self' data:${extraCspSource}`,
   "object-src 'none'",
-  "frame-src 'none'",
+  `frame-src 'self' blob: data:${extraCspSource}`,
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'"
@@ -613,7 +614,7 @@ const server = http.createServer(async (req, res) => {
     return res.end('Bad Request');
   }
 
-  // Health check endpoint for Docker / Coolify
+  // Health check endpoint for Docker / OpenShip / Coolify
   if (parsedReqUrl.pathname === '/health') {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { ...SECURITY_HEADERS, Allow: 'GET, HEAD', 'Content-Type': 'text/plain; charset=utf-8' });

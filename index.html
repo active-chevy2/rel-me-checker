@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HTML rel="me" Checker</title>
+  <script src="__CAP_WIDGET_SCRIPT_URL__" async></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -120,79 +121,20 @@
       border-color: var(--accent);
     }
 
-    .hp-field {
-      position: absolute;
-      left: -9999px;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-    }
-
     .captcha-row {
       display: flex;
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 12px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      min-height: 58px;
     }
 
-    .captcha-label {
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-right: 2px;
-    }
-
-    .captcha-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .captcha-img {
-      display: block;
-      width: 156px;
-      height: 42px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #f8fafc;
-    }
-
-    button.icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 42px;
-      height: 42px;
-      padding: 0;
-      background: var(--surface);
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 1.15rem;
-      cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease;
-    }
-
-    button.icon-btn:hover:not(:disabled) {
-      border-color: var(--accent);
-      color: var(--text);
-    }
-
-    button.icon-btn:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    input.captcha-input {
-      flex: 0 1 130px;
-      min-width: 100px;
-      padding: 9px 12px;
-      font-size: 0.98rem;
-      background: var(--surface);
+    cap-widget {
+      --cap-background: var(--surface-alt);
+      --cap-border-color: var(--border);
+      --cap-border-radius: 8px;
+      --cap-color: var(--text);
+      --cap-checkbox-background: var(--surface);
+      --cap-checkbox-border: 1px solid var(--border);
+      --cap-font: inherit;
     }
 
     button.primary {
@@ -380,9 +322,6 @@
       button.secondary {
         width: 100%;
       }
-      input.captcha-input {
-        flex: 1 1 100%;
-      }
     }
   </style>
 </head>
@@ -409,40 +348,8 @@
         <button type="button" id="clearBtn" class="secondary">Clear</button>
       </div>
 
-      <div class="hp-field" aria-hidden="true">
-        <label for="hpField">Leave this field empty</label>
-        <input type="text" id="hpField" name="website" tabindex="-1" autocomplete="off">
-      </div>
-
       <div class="captcha-row">
-        <span class="captcha-label">Anti-bot check:</span>
-        <div class="captcha-box">
-          <img
-            id="captchaImg"
-            class="captcha-img"
-            alt="Anti-bot math challenge"
-            width="156"
-            height="42"
-          >
-          <button
-            type="button"
-            id="refreshCaptchaBtn"
-            class="icon-btn"
-            aria-label="Refresh anti-bot challenge"
-            title="New challenge"
-          >&#8635;</button>
-        </div>
-        <input
-          type="text"
-          id="captchaInput"
-          class="captcha-input"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          autocomplete="off"
-          placeholder="Answer"
-          aria-label="Anti-bot math answer"
-          required
-        >
+        <cap-widget id="capWidget" data-cap-api-endpoint="__CAP_API_ENDPOINT__"></cap-widget>
       </div>
     </form>
 
@@ -454,17 +361,14 @@
   <script>
     const form = document.getElementById('checkForm');
     const urlInput = document.getElementById('urlInput');
-    const hpField = document.getElementById('hpField');
-    const captchaImg = document.getElementById('captchaImg');
-    const captchaInput = document.getElementById('captchaInput');
-    const refreshCaptchaBtn = document.getElementById('refreshCaptchaBtn');
+    const capWidget = document.getElementById('capWidget');
     const statusEl = document.getElementById('status');
     const metaEl = document.getElementById('meta');
     const resultsEl = document.getElementById('results');
     const checkBtn = document.getElementById('checkBtn');
     const clearBtn = document.getElementById('clearBtn');
 
-    let currentCaptchaToken = '';
+    let currentCapToken = '';
 
     function setStatus(message, type) {
       statusEl.textContent = message;
@@ -478,23 +382,36 @@
       resultsEl.innerHTML = '';
     }
 
-    async function loadCaptcha() {
-      refreshCaptchaBtn.disabled = true;
-      try {
-        const res = await fetch('/api/challenge', { cache: 'no-store' });
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          throw new Error(data.error || 'Failed to load anti-bot challenge.');
-        }
-        currentCaptchaToken = data.token;
-        captchaImg.src = data.image;
-        captchaInput.value = '';
-      } catch (err) {
-        currentCaptchaToken = '';
-        setStatus(`Anti-bot error: ${err.message}`, 'error');
-      } finally {
-        refreshCaptchaBtn.disabled = false;
+    function getCapToken() {
+      if (currentCapToken) return currentCapToken;
+      if (capWidget && typeof capWidget.token === 'string' && capWidget.token) {
+        return capWidget.token;
       }
+      const hiddenInput = form.querySelector('input[name="cap-token"]');
+      return hiddenInput ? hiddenInput.value.trim() : '';
+    }
+
+    function resetCapWidget() {
+      currentCapToken = '';
+      if (capWidget && typeof capWidget.reset === 'function') {
+        capWidget.reset();
+      }
+    }
+
+    if (capWidget) {
+      capWidget.addEventListener('solve', event => {
+        currentCapToken = (event.detail && event.detail.token) || capWidget.token || '';
+      });
+
+      capWidget.addEventListener('reset', () => {
+        currentCapToken = '';
+      });
+
+      capWidget.addEventListener('error', event => {
+        currentCapToken = '';
+        const detailMsg = event.detail && event.detail.message ? `: ${event.detail.message}` : '.';
+        setStatus(`Cap verification error${detailMsg}`, 'error');
+      });
     }
 
     function normaliseInputUrl(raw) {
@@ -691,7 +608,6 @@
       if (event) event.preventDefault();
 
       const targetUrl = normaliseInputUrl(urlInput.value);
-      const captchaAnswer = captchaInput.value.trim();
       clearOutput();
 
       if (!targetUrl) {
@@ -700,31 +616,27 @@
         return;
       }
 
-      if (!currentCaptchaToken) {
-        setStatus('Loading anti-bot challenge...', 'loading');
-        await loadCaptcha();
-        captchaInput.focus();
+      const configuredEndpoint = capWidget ? capWidget.getAttribute('data-cap-api-endpoint') : '';
+      if (!configuredEndpoint) {
+        setStatus('Cap CAPTCHA is not configured on the server (missing CAP_SITE_KEY).', 'error');
         return;
       }
 
-      if (!captchaAnswer) {
-        setStatus('Please solve the anti-bot math check before submitting.', 'error');
-        captchaInput.focus();
+      const capToken = getCapToken();
+      if (!capToken) {
+        setStatus('Please tick the Cap anti-bot checkbox before submitting.', 'error');
         return;
       }
 
       urlInput.value = targetUrl;
       checkBtn.disabled = true;
       clearBtn.disabled = true;
-      refreshCaptchaBtn.disabled = true;
       setStatus('Fetching webpage...', 'loading');
 
       try {
         const params = new URLSearchParams({
           url: targetUrl,
-          captchaToken: currentCaptchaToken,
-          captchaAnswer,
-          hp: hpField.value
+          capToken
         });
 
         const response = await fetch(`/api/check?${params.toString()}`);
@@ -779,23 +691,21 @@
       } finally {
         checkBtn.disabled = false;
         clearBtn.disabled = false;
-        await loadCaptcha();
+        resetCapWidget();
       }
     }
 
     form.addEventListener('submit', checkRelMe);
-    refreshCaptchaBtn.addEventListener('click', () => {
-      loadCaptcha();
-      captchaInput.focus();
-    });
     clearBtn.addEventListener('click', () => {
       urlInput.value = '';
       clearOutput();
-      loadCaptcha();
+      resetCapWidget();
       urlInput.focus();
     });
 
-    loadCaptcha();
+    if (capWidget && !capWidget.getAttribute('data-cap-api-endpoint')) {
+      setStatus('Cap CAPTCHA is not configured on the server (missing CAP_SITE_KEY).', 'warn');
+    }
   </script>
 
 </body>
